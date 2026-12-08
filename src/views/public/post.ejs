@@ -6,6 +6,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <link href="/vendor/tailwind.min.css" rel="stylesheet">
     <link rel="stylesheet" href="/vendor/github-markdown-light.min.css">
+    <link rel="stylesheet" href="/vendor/katex.min.css">
     <link rel="stylesheet" href="/vendor/github.min.css">
     <style>
         .markdown-body {
@@ -110,6 +111,8 @@
                 <script src="/vendor/marked.min.js"></script>
                 <script src="/vendor/highlight.min.js"></script>
                 <script src="/vendor/mermaid.min.js"></script>
+                <script src="/vendor/katex.min.js"></script>
+                <script src="/vendor/auto-render.min.js"></script>
                 <script>
                     document.addEventListener('DOMContentLoaded', async function() {
                         const rawContent = <%- JSON.stringify(post.content || '').replace(/</g, '\\u003c') %>;
@@ -146,6 +149,22 @@
                                 container.querySelectorAll('pre code:not(.language-mermaid)').forEach((block) => {
                                     hljs.highlightElement(block);
                                 });
+                            }
+
+                            // KaTeX
+                            if (typeof renderMathInElement !== 'undefined') {
+                                try {
+                                    renderMathInElement(container, {
+                                        delimiters: [
+                                            { left: '$$', right: '$$', display: true },
+                                            { left: '\\[', right: '\\]', display: true },
+                                            { left: '$', right: '$', display: false },
+                                            { left: '\\(', right: '\\)', display: false }
+                                        ],
+                                        ignoredTags: ['script', 'noscript', 'style', 'textarea', 'pre', 'code'],
+                                        throwOnError: false
+                                    });
+                                } catch (e) { console.error('KaTeX render failed:', e); }
                             }
                         }
                     });
