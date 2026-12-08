@@ -120,7 +120,20 @@
 
                         if (rawContent && typeof marked !== 'undefined') {
                             // 允许 markdown 内嵌 HTML（iframe）
-                            container.innerHTML = marked.parse(rawContent);
+                            // $...$ / $$...$$ 交给 KaTeX。但 \(...\) 与 \[...\] 会被 marked 当转义吃掉反斜杠，
+                            // 所以在交给 marked 之前先把这两种定界符统一成 $ / $$（代码块与行内代码里不动）
+                            const normalizeTexDelims = (md) => {
+                                const store = [];
+                                md = md.replace(/(```[\s\S]*?```|~~~[\s\S]*?~~~|`[^`\n]*`)/g, (m) => {
+                                    store.push(m);
+                                    return '\u0000PH' + (store.length - 1) + '\u0000';
+                                });
+                                md = md.replace(/\\\[([\s\S]*?)\\\]/g, (_, m) => '$$' + m + '$$');
+                                md = md.replace(/\\\(([\s\S]*?)\\\)/g, (_, m) => '$' + m + '$');
+                                md = md.replace(/\u0000PH(\d+)\u0000/g, (_, i) => store[+i]);
+                                return md;
+                            };
+                            container.innerHTML = marked.parse(normalizeTexDelims(rawContent));
 
                             // Mermaid
                             if (typeof mermaid !== 'undefined') {
