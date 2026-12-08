@@ -122,18 +122,31 @@
                             // 允许 markdown 内嵌 HTML（iframe）
                             // $...$ / $$...$$ 交给 KaTeX。但 \(...\) 与 \[...\] 会被 marked 当转义吃掉反斜杠，
                             // 所以在交给 marked 之前先把这两种定界符统一成 $ / $$（代码块与行内代码里不动）
-                            const normalizeTexDelims = (md) => {
+                            const protectMath = (md) => {
+                                // 只把「数学段」换成占位符，代码块原样留给 marked（否则 mermaid / 高亮都会坏）。
+                                // 这样 marked 一个反斜杠都碰不到公式：\ 行分隔、\frac、\begin 全都活着。
                                 const store = [];
-                                md = md.replace(/(```[\s\S]*?```|~~~[\s\S]*?~~~|`[^`\n]*`)/g, (m) => {
-                                    store.push(m);
-                                    return '\u0000PH' + (store.length - 1) + '\u0000';
-                                });
-                                md = md.replace(/\\\[([\s\S]*?)\\\]/g, (_, m) => '$$' + m + '$$');
-                                md = md.replace(/\\\(([\s\S]*?)\\\)/g, (_, m) => '$' + m + '$');
-                                md = md.replace(/\u0000PH(\d+)\u0000/g, (_, i) => store[+i]);
-                                return md;
+                                const park = (s) => {
+                                    store.push(s);
+                                    return '\u0000M' + (store.length - 1) + '\u0000';
+                                };
+                                // 拆成「代码段 / 非代码段」，只在非代码段里动数学
+                                const parts = md.split(/(```[\s\S]*?```|~~~[\s\S]*?~~~|`[^`\n]*`)/g);
+                                for (let n = 0; n < parts.length; n++) {
+                                    if (n % 2 === 1) continue; // 奇数位是代码，跳过
+                                    let s = parts[n];
+                                    s = s.replace(/\$\$([\s\S]*?)\$\$/g, (m) => park(m));
+                                    s = s.replace(/\\\[([\s\S]*?)\\\]/g, (_, inner) => park('$$' + inner + '$$'));
+                                    s = s.replace(/\\\(([\s\S]*?)\\\)/g, (_, inner) => park('$' + inner + '$'));
+                                    s = s.replace(/\$([^$\n]+?)\$/g, (m) => park(m));
+                                    parts[n] = s;
+                                }
+                                return { md: parts.join(''), store };
                             };
-                            container.innerHTML = marked.parse(normalizeTexDelims(rawContent));
+                            const restoreMath = (html, store) =>
+                                html.replace(/\u0000M(\d+)\u0000/g, (_, i) => store[+i] || '');
+                            const __pm = protectMath(rawContent);
+                            container.innerHTML = restoreMath(marked.parse(__pm.md), __pm.store);
 
                             // Mermaid
                             if (typeof mermaid !== 'undefined') {
